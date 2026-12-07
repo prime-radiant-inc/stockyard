@@ -2,6 +2,7 @@ package vmbackend
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/obra/stockyard/pkg/firecracker"
 )
@@ -30,6 +31,12 @@ func NewFirecrackerBackend(client *firecracker.Client) *FirecrackerBackend {
 }
 
 func (b *FirecrackerBackend) CreateVM(ctx context.Context, cfg *VMConfig) (*VMInfo, error) {
+	// Mounts are apple-container-only in v1: Firecracker has no host-bind
+	// semantics, so a task requesting mounts fails closed here instead of
+	// silently running without them.
+	if len(cfg.Mounts) > 0 {
+		return nil, fmt.Errorf("firecracker backend does not support mounts (requested: %d)", len(cfg.Mounts))
+	}
 	fcCfg := &firecracker.VMConfig{
 		ID:                cfg.ID,
 		Namespace:         "stockyard",

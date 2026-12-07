@@ -20,6 +20,7 @@ type taskCreateTestBackend struct {
 	createCalls int
 	deleteCalls int
 	createdID   string
+	createdCfg  *vmbackend.VMConfig
 	onCreate    func()
 	createErr   error
 	deleteErr   error
@@ -29,6 +30,7 @@ type taskCreateTestBackend struct {
 func (b *taskCreateTestBackend) CreateVM(_ context.Context, cfg *vmbackend.VMConfig) (*vmbackend.VMInfo, error) {
 	b.createCalls++
 	b.createdID = cfg.ID
+	b.createdCfg = cfg
 	if b.onCreate != nil {
 		b.onCreate()
 	}

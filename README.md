@@ -36,6 +36,8 @@ stockyard run [flags]
 | `--memory` | 4G | Memory allocation |
 | `--no-tailscale` | false | Skip Tailscale setup |
 | `--tailscale-auth-key` | | Tailscale auth key (overrides 1Password lookup) |
+| `--image` | | OCI image ref for the task (default: daemon-configured image) |
+| `--mount` | | Host→VM bind mount `host-path:container-path[:ro]`; repeatable (apple-container backend only) |
 
 SSH public keys from `~/.ssh/*.pub` are automatically injected into the VM.
 

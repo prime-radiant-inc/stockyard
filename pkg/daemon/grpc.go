@@ -26,6 +26,22 @@ func (s *grpcServer) Register(srv *grpc.Server) {
 	pb.RegisterStockyardServer(srv, s)
 }
 
+// protoMounts converts the wire form of task mounts into the backend's type.
+func protoMounts(in []*pb.TaskMount) []vmbackend.Mount {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]vmbackend.Mount, 0, len(in))
+	for _, m := range in {
+		out = append(out, vmbackend.Mount{
+			Source:   m.Source,
+			Target:   m.Target,
+			Readonly: m.Readonly,
+		})
+	}
+	return out
+}
+
 func (s *grpcServer) CreateTask(ctx context.Context, req *pb.CreateTaskRequest) (*pb.CreateTaskResponse, error) {
 	if s.daemon.tasks == nil {
 		return nil, status.Error(codes.Unavailable, "task manager not initialized")
@@ -41,6 +57,7 @@ func (s *grpcServer) CreateTask(ctx context.Context, req *pb.CreateTaskRequest) 
 		SSHAuthorizedKeys: req.SshAuthorizedKeys,
 		DotEnv:            req.Dotenv,
 		Image:             req.Image,
+		Mounts:            protoMounts(req.Mounts),
 	})
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to create task: %v", err)
