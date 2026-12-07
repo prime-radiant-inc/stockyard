@@ -58,6 +58,7 @@ type CreateTaskRequest struct {
 	SSHAuthorizedKeys []string // SSH public keys for VM access
 	DotEnv            []byte   // Raw .env file bytes
 	Image             string   // OCI image ref; empty = daemon default (PRI-2150)
+	Mounts            []vmbackend.Mount // Host→VM bind mounts (apple-container only)
 }
 
 // resolveTaskImage turns a per-task image request into the ref the task will
@@ -79,6 +80,17 @@ func resolveTaskImage(ctx context.Context, requested, backendName, defaultImage 
 
 // CreateTask creates a new VM-based task with the given parameters.
 func (tm *TaskManager) CreateTask(ctx context.Context, req *CreateTaskRequest) (*Task, error) {
+	// Validate mounts before allocating anything: a bad mount path must
+	// fail closed with no task row and no VM.
+	for i, m := range req.Mounts {
+		if !strings.HasPrefix(m.Source, "/") {
+			return nil, fmt.Errorf("mount[%d] source %q must be an absolute path", i, m.Source)
+		}
+		if !strings.HasPrefix(m.Target, "/") {
+			return nil, fmt.Errorf("mount[%d] target %q must be an absolute path", i, m.Target)
+		}
+	}
+
 	// Apply defaults
 	if req.CPUs <= 0 {
 		req.CPUs = 2
@@ -249,6 +261,7 @@ func (tm *TaskManager) CreateTask(ctx context.Context, req *CreateTaskRequest) (
 			Env:               vmEnv,
 			Metadata:          vmMetadata,
 			Image:             resolvedImage,
+			Mounts:            req.Mounts,
 		}
 
 		vm, err := tm.backend.CreateVM(ctx, vmCfg)

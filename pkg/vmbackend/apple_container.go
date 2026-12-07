@@ -134,6 +134,15 @@ func (b *AppleContainerBackend) buildRunArgs(cfg *VMConfig) []string {
 	for _, k := range metaKeys {
 		args = append(args, "--label", k+"="+cfg.Metadata[k])
 	}
+	// Mounts in request order: the caller controls the sequence, and the
+	// order has no effect on the container, so no sorting is needed.
+	for _, m := range cfg.Mounts {
+		arg := fmt.Sprintf("type=bind,source=%s,target=%s", m.Source, m.Target)
+		if m.Readonly {
+			arg += ",readonly"
+		}
+		args = append(args, "--mount", arg)
+	}
 	image := cfg.Image
 	if image == "" {
 		image = b.cfg.Image

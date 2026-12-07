@@ -33,6 +33,14 @@ type Backend interface {
 	Close() error
 }
 
+// Mount attaches a host path inside the VM. Apple-container only in v1;
+// the Firecracker backend rejects tasks that request mounts.
+type Mount struct {
+	Source   string // Host path; must be absolute
+	Target   string // In-VM path; must be absolute
+	Readonly bool
+}
+
 // VMConfig specifies what the daemon needs to create a VM.
 // Backend-specific concerns (TAP devices, MMDS, CID allocation) are internal
 // to each implementation — they do not appear here.
@@ -49,6 +57,7 @@ type VMConfig struct {
 	DotEnv            []byte
 	Env               map[string]string
 	Metadata          map[string]string // Labels (task-id, task-name, etc.)
+	Mounts            []Mount            // Host→VM bind mounts (apple-container only)
 }
 
 // VMInfo is returned after a VM is created or started.

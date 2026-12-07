@@ -34,6 +34,14 @@ message CreateTaskRequest {
     repeated string ssh_authorized_keys = 8;  // SSH public keys for VM access
     bytes dotenv = 9;  // Raw .env file bytes for VM
     string image = 10;  // OCI image ref; empty = daemon default (PRI-2150)
+    repeated TaskMount mounts = 11;  // Host→VM bind mounts (apple-container only)
+}
+
+// A host→VM bind mount requested at task creation.
+message TaskMount {
+    string source = 1;   // Host path; absolute
+    string target = 2;   // In-VM path; absolute
+    bool readonly = 3;
 }
 
 message CreateTaskResponse {
