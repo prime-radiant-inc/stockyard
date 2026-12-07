@@ -1,14 +1,18 @@
 # Stockyard VM Image
 
-Ubuntu 24.04-based VM image for Firecracker, configured for Claude Code sessions.
+Ubuntu 24.04-based VM image for stockyard tasks, configured for Claude Code
+sessions: Firecracker rootfs on Linux, Apple `container` image on macOS.
 
 ## Building
 
 ### Prerequisites
 
-- Docker
-- Go 1.22+
-- Root access (for rootfs conversion)
+- **Firecracker rootfs (Linux):** Docker, Go 1.22+, root access (for rootfs
+  conversion)
+- **Apple `container` image (macOS):** Apple's `container` CLI 1.7+
+  (`brew install container`) with its default kernel installed
+  (`container system kernel set --recommended`). No Docker needed — the
+  image builds natively with `container build`.
 
 ### Quick Start
 
@@ -30,6 +34,24 @@ make help     # Show all options
 Output:
 - `output/rootfs.ext4` (~8GB) - Root filesystem
 - `output/vmlinux.bin` (~45MB) - Firecracker kernel
+
+### Apple `container` image (macOS)
+
+```bash
+make container-image
+```
+
+Builds the `container` stage natively via `container build` (Apple's
+BuildKit-shim builder) and tags it `stockyard.local/stockyard-vm:container`
+directly into the local container store — no Docker, no `docker save`, no
+`container image load`.
+
+Note: Apple's builder caps Dockerfiles at 16 KB (apple/container#735), and
+ours is larger. `build.sh` handles this automatically by building from a
+comment-stripped copy (`output/Dockerfile.container`) when the Dockerfile
+exceeds the cap. Only top-level `#` comment lines are dropped, so the
+`# syntax=` directive and indented in-RUN shell comments survive and the
+build is semantically identical.
 
 ### Configuration Options
 

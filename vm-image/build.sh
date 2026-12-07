@@ -1,7 +1,10 @@
 #!/bin/bash
-# build.sh - Build the Stockyard VM Docker image
+# build.sh - Build the Stockyard VM image
 #
-# Builds the Docker image containing all development tools.
+# Builds the image containing all development tools.
+# Firecracker builds via Docker; the Apple `container` target builds
+# natively with `container build` (Apple's BuildKit-shim builder, no Docker
+# needed).
 # stockyard-shell and stockyard-snapshot are NOT baked in —
 # they're injected at deploy time so they can update independently.
 #
@@ -59,16 +62,31 @@ echo "VM User: ${VM_USER}"
 echo "Dockerfile: ${DOCKERFILE}"
 echo ""
 
-# Build the Docker image
+# Build the image
 if [ "$TARGET" = "container" ]; then
     echo "=== Building container target (${PLATFORM}) ==="
-    docker build \
+    # Apple's `container` ships a native builder (BuildKit shim in a builder
+    # VM). Two quirks, both handled here:
+    #  - Dockerfiles are capped at 16384 bytes (apple/container#735). When
+    #    over, build from a comment-stripped copy: only top-level `#` comment
+    #    lines are dropped, so the `# syntax=` directive and indented in-RUN
+    #    shell comments survive and semantics are unchanged.
+    #  - `-f` and the context dir must be absolute paths.
+    BUILD_FILE="${SCRIPT_DIR}/${DOCKERFILE}"
+    if [ "$(wc -c < "${BUILD_FILE}")" -gt 16384 ]; then
+        mkdir -p "${SCRIPT_DIR}/output"
+        STRIPPED="${SCRIPT_DIR}/output/Dockerfile.container"
+        awk 'NR==1 || $0 !~ /^#/' "${BUILD_FILE}" > "${STRIPPED}"
+        echo "(Dockerfile exceeds the builder's 16KB limit; using comment-stripped copy: ${STRIPPED})"
+        BUILD_FILE="${STRIPPED}"
+    fi
+    container build \
         --build-arg VM_USER="${VM_USER}" \
         --target container \
         --platform "${PLATFORM}" \
         -t "${CONTAINER_IMAGE_REF}" \
-        -f "${DOCKERFILE}" \
-        .
+        -f "${BUILD_FILE}" \
+        "${SCRIPT_DIR}"
 else
     echo "=== Building firecracker target ==="
     docker build \
@@ -85,10 +103,9 @@ if [ "$TARGET" = "container" ]; then
     echo "Image: ${CONTAINER_IMAGE_REF}"
     echo ""
     echo "Next steps:"
-    echo "  - Load into Apple's container store:"
-    echo "      docker save ${CONTAINER_IMAGE_REF} -o /tmp/stockyard-vm-oci.tar"
-    echo "      container image load --input /tmp/stockyard-vm-oci.tar"
-    echo "  - Run container: container run -d ${CONTAINER_IMAGE_REF}"
+    echo "  - Create a task from it:"
+    echo "      stockyard run --name my-task"
+    echo "  - (The image is already in Apple's container store — no load step)"
 else
     echo "Image: ${IMAGE_NAME}:${IMAGE_TAG}"
     echo ""
